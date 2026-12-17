@@ -4,44 +4,41 @@
 // 3. the helper our Express routes use for async route handlers.
 
 // 1. Redux reducer for the payments list. The newest payment is shown first.
-const initialState = { items: [], status: "idle" };
+const initialState = { items: [], status: 'idle' }
 
+// A - line 15 is mutating the state, hurting immuatability, derive a new state from old one, do the the action
 function paymentsReducer(state = initialState, action) {
   switch (action.type) {
-    case "payments/loaded":
-      return { ...state, items: action.payments, status: "ready" };
-    case "payments/added":
-      state.items.unshift(action.payment);
-      return state;
+    case 'payments/loaded':
+      return { ...state, items: action.payments, status: 'ready' }
+    case 'payments/added':
+      return { ...state, items: [action.payment, ...state.items] }
     default:
-      return state;
+      return state
   }
 }
 
 // 2. Total balance of all the user's accounts, in cents.
 // fetchBalance(accountId) asks the accounts service and returns a Promise with that account's balance in cents.
+// fix 2 - change forEach to for of that allows await of fetchBalance
 async function totalBalance(accountIds, fetchBalance) {
-  let total = 0;
-  accountIds.forEach(async (id) => {
-    total += await fetchBalance(id);
-  });
-  return total;
+  const balances = await Promise.all(accountIds.map((id) => fetchBalance(id)))
+  return balances.reduce((total, balance) => total + balance, 0)
 }
 
 // 3. Wraps an async Express route handler, so any error in it reaches the error-handling middleware (next(err)),
 // which answers 500 "Something went wrong". Used as: app.post("/transfers", asyncHandler(async (req, res) => ...))
+// fix 3 - for to not keep hanging, we need to return the result.
 function asyncHandler(handler) {
   return (req, res, next) => {
-    try {
-      handler(req, res, next);
-    } catch (err) {
-      next(err);
-    }
-  };
+    return Promise.resolve()
+      .then(() => handler(req, res, next))
+      .catch(next)
+  }
 }
 
 function formatCents(cents) {
-  return "$" + (cents / 100).toFixed(2);
+  return '$' + (cents / 100).toFixed(2)
 }
 
-module.exports = { paymentsReducer, totalBalance, asyncHandler, formatCents };
+module.exports = { paymentsReducer, totalBalance, asyncHandler, formatCents }
